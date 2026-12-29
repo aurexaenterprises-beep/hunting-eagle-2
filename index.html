@@ -78,7 +78,7 @@
     }
   </style>
 
-  <!-- Meta Pixel Code -->
+  <!-- Meta Pixel Code (Duplicate-Safe) -->
   <script>
   !function(f,b,e,v,n,t,s)
   {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -88,8 +88,9 @@
   t.src=v;s=b.getElementsByTagName(e)[0];
   s.parentNode.insertBefore(t,s)}(window, document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
+  window.__HE_PAGEVIEW_ID__ = 'pv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
   fbq('init', '1444247163490733');
-  fbq('track', 'PageView');
+  fbq('track', 'PageView', {}, { eventID: window.__HE_PAGEVIEW_ID__ });
   </script>
   <noscript><img height="1" width="1" style="display:none"
   src="https://www.facebook.com/tr?id=1444247163490733&ev=PageView&noscript=1"
@@ -920,15 +921,27 @@
     <span class="hidden sm:inline">WhatsApp</span>
   </a>
 
-  <!-- ==================== JAVASCRIPT LOGIC (DIRECT WHATSAPP REDIRECT, NO WEBHOOK) ==================== -->
+  <!-- ==================== JAVASCRIPT LOGIC (DIRECT WHATSAPP REDIRECT + DEDUPE TRACKING) ==================== -->
   <script>
     const OWNER_WA = '918144103302';
     const DEFAULT_WA_TEXT = encodeURIComponent('Hello Hunting Eagle (Rasulgarh, Bhubaneswar - 751010), I need a bulk quotation.');
+    const recentEventMap = new Map();
 
-    function trackMetaEvent(eventName, params) {
-      if (typeof window.fbq === 'function') {
-        window.fbq('track', eventName, params || {});
+    function createEventId(prefix) {
+      return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function trackMetaEvent(eventName, params, dedupeKey, windowMs) {
+      if (typeof window.fbq !== 'function') return;
+      const now = Date.now();
+      const ttl = windowMs || 1500;
+      if (dedupeKey) {
+        const lastTime = recentEventMap.get(dedupeKey) || 0;
+        if (now - lastTime < ttl) return;
+        recentEventMap.set(dedupeKey, now);
       }
+      const eventId = createEventId(eventName.toLowerCase());
+      window.fbq('track', eventName, params || {}, { eventID: eventId });
     }
 
     function buildWaUrl(textEncoded) {
@@ -938,9 +951,16 @@
     document.querySelectorAll('[data-wa-link]').forEach(function (el) {
       el.href = buildWaUrl(DEFAULT_WA_TEXT);
       el.addEventListener('click', function () {
-        trackMetaEvent('Contact', { method: 'whatsapp_button' });
+        trackMetaEvent('Contact', { method: 'whatsapp_button' }, 'contact_whatsapp', 1500);
       });
     });
+
+    document.querySelectorAll('a[href^="tel:"]').forEach(function (telLink) {
+      telLink.addEventListener('click', function () {
+        trackMetaEvent('Contact', { method: 'phone_call', phone: telLink.getAttribute('href') }, 'contact_phone', 1500);
+      });
+    });
+
     document.querySelectorAll('[data-wa-label]').forEach(function (el) {
       el.textContent = '+' + OWNER_WA;
     });
@@ -1048,9 +1068,11 @@
       }
 
       let formattedMessage = '';
+      let isSubmittingQuote = false;
 
       form.addEventListener('submit', function (e) {
         e.preventDefault();
+        if (isSubmittingQuote) return;
 
         const company = document.getElementById('company').value.trim();
         const person = document.getElementById('person').value.trim();
@@ -1083,6 +1105,8 @@
           }
           return;
         }
+
+        isSubmittingQuote = true;
 
         const items = [
           { label: 'Company / Team', value: company },
@@ -1138,8 +1162,10 @@
           content_category: reqType,
           value: 1,
           currency: 'INR'
-        });
+        }, 'lead_quote_' + phone, 3000);
+
         window.location.assign(waUrl);
+        setTimeout(function () { isSubmittingQuote = false; }, 1500);
       });
 
       copyBtn.addEventListener('click', function () {
@@ -1165,6 +1191,7 @@
       });
 
       newInquiryBtn.addEventListener('click', function () {
+        isSubmittingQuote = false;
         form.reset();
         ['company', 'person', 'phone', 'city', 'reqType', 'fabric', 'qty'].forEach(function (id) {
           setError(id, false);
@@ -1177,4 +1204,3 @@
   </script>
 </body>
 </html>
-```[cite: 12, 13, 14]
