@@ -78,7 +78,7 @@
     }
   </style>
 
-  <!-- Meta Pixel Code (Duplicate-Safe) -->
+  <!-- Meta Pixel Code (Duplicate-Safe — Dataset 1537373044932445) -->
   <script>
   !function(f,b,e,v,n,t,s)
   {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -89,11 +89,11 @@
   s.parentNode.insertBefore(t,s)}(window, document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
   window.__HE_PAGEVIEW_ID__ = 'pv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-  fbq('init', '1444247163490733');
+  fbq('init', '1537373044932445');
   fbq('track', 'PageView', {}, { eventID: window.__HE_PAGEVIEW_ID__ });
   </script>
   <noscript><img height="1" width="1" style="display:none"
-  src="https://www.facebook.com/tr?id=1444247163490733&ev=PageView&noscript=1"
+  src="https://www.facebook.com/tr?id=1537373044932445&ev=PageView&noscript=1"
   /></noscript>
   <!-- End Meta Pixel Code -->
 </head>
@@ -921,7 +921,7 @@
     <span class="hidden sm:inline">WhatsApp</span>
   </a>
 
-  <!-- ==================== JAVASCRIPT LOGIC (DIRECT WHATSAPP REDIRECT + DEDUPE TRACKING) ==================== -->
+  <!-- ==================== JAVASCRIPT LOGIC (DIRECT WHATSAPP REDIRECT + VALUE-BASED DEDUPE TRACKING) ==================== -->
   <script>
     const OWNER_WA = '918144103302';
     const DEFAULT_WA_TEXT = encodeURIComponent('Hello Hunting Eagle (Rasulgarh, Bhubaneswar - 751010), I need a bulk quotation.');
@@ -1157,15 +1157,43 @@
         confirmationCard.classList.remove('hidden');
         copyToast.classList.add('hidden');
 
+        // Quantity ke hisaab se ₹10,000 se ₹4,00,000 tak B2B Value Mapping
+        const qtyValues = {
+          '30–50 pcs': 10000,
+          '50–100 pcs': 25000,
+          '100–250 pcs': 75000,
+          '250–500 pcs': 180000,
+          '500+ pcs': 400000
+        };
+        const estimatedValue = qtyValues[qty] || 10000;
+        const isQualifiedBulk = estimatedValue >= 10000 && validPhone && company.length >= 2 && city.length >= 2;
+
+        // 1. Standard Lead Event (Value-based optimization ke liye)
         trackMetaEvent('Lead', {
           content_name: 'Hunting Eagle Bulk Quote',
           content_category: reqType,
-          value: 1,
+          quantity_tier: qty,
+          fabric: fabric,
+          value: estimatedValue,
           currency: 'INR'
         }, 'lead_quote_' + phone, 3000);
 
-        window.location.assign(waUrl);
-        setTimeout(function () { isSubmittingQuote = false; }, 1500);
+        // 2. Sirf Qualified ₹10,000+ Bulk Buyers ke liye Special Event
+        if (isQualifiedBulk && typeof window.fbq === 'function') {
+          window.fbq('trackCustom', 'QualifiedBulk_10kPlus', {
+            content_category: reqType,
+            quantity_tier: qty,
+            fabric: fabric,
+            value: estimatedValue,
+            currency: 'INR'
+          }, { eventID: createEventId('bulk10k') });
+        }
+
+        // 3. WhatsApp redirect se pehle 350ms wait taaki Pixel event miss na ho
+        setTimeout(function () {
+          window.location.assign(waUrl);
+          isSubmittingQuote = false;
+        }, 350);
       });
 
       copyBtn.addEventListener('click', function () {
